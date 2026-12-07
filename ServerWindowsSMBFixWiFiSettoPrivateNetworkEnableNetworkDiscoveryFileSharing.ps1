@@ -108,6 +108,19 @@ foreach ($ruleName in $smbRuleNames) {
     }
 }
 
+# Allow VNC connections on the local network through TCP port 5900
+Write-Host "  -> Ensuring local-subnet VNC firewall access on TCP port 5900..." -ForegroundColor Gray
+$vncRuleName = "VNC-TCP-5900-LocalSubnet"
+$vncRule = Get-NetFirewallRule -Name $vncRuleName -ErrorAction SilentlyContinue
+if ($vncRule) {
+    Set-NetFirewallRule -Name $vncRuleName -Enabled True -Profile Private -Action Allow -Direction Inbound
+    $vncRule | Get-NetFirewallPortFilter | Set-NetFirewallPortFilter -Protocol TCP -LocalPort 5900
+    $vncRule | Get-NetFirewallAddressFilter | Set-NetFirewallAddressFilter -RemoteAddress LocalSubnet
+} else {
+    New-NetFirewallRule -Name $vncRuleName -DisplayName "VNC (TCP 5900, Local Subnet)" -Enabled True -Profile Private -Direction Inbound -Action Allow -Protocol TCP -LocalPort 5900 -RemoteAddress LocalSubnet
+}
+Write-Host "  -> VNC firewall rule active: TCP 5900, Private profile, local subnet only." -ForegroundColor Green
+
 # Force immediate multicast re-announcement
 Write-Host "`n  -> Forcing network topology broadcast refresh..." -ForegroundColor Gray
 Restart-Service fdPHost, FDResPub, SSDPSrv -Force -ErrorAction SilentlyContinue
